@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Xiangqi (Chinese Chess) | The Game Keeper</title>
+<meta name="description" content="Play Xiangqi, Chinese chess, in your browser against the computer or a friend.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&display=swap&text=%E5%B8%A5%E4%BB%95%E7%9B%B8%E5%82%8C%E4%BF%A5%E7%82%AE%E5%85%B5%E5%B0%87%E5%A3%AB%E8%B1%A1%E9%A6%AC%E8%BB%8A%E7%A0%B2%E5%8D%92%E6%A5%9A%E6%B2%B3%E6%BC%A2%E7%95%8C%E6%A3%8B" rel="stylesheet">
+<style>
+:root{--gold:#c4972a;--parchment:#f0ede4;--soft:rgba(240,237,228,.72);--line:rgba(196,151,42,.35);--turn:#e0563a;--han:'Noto Serif TC','Songti TC','PMingLiU','Noto Serif CJK TC','Noto Sans CJK TC',serif}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e1018;color:var(--parchment);font-family:'DM Mono',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:2rem 1rem 4rem;
+background-image:radial-gradient(ellipse at 20% 30%,rgba(180,50,30,.1) 0%,transparent 60%),radial-gradient(ellipse at 80% 70%,rgba(196,151,42,.07) 0%,transparent 50%)}
+button,select{font-family:inherit}
+:focus-visible{outline:2px solid var(--parchment);outline-offset:3px}
+.back-link{align-self:flex-start;color:var(--gold);text-decoration:none;font-size:.8rem;letter-spacing:.06em;margin-bottom:1.5rem}
+.back-link:hover{color:var(--parchment)}
+.game-title{font-family:'Playfair Display',serif;font-size:2.4rem;text-align:center}
+.game-subtitle{font-size:.7rem;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin:.2rem 0 1.4rem;text-align:center}
+.options{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;justify-content:center;margin-bottom:1.2rem}
+.options label{font-size:.78rem;color:var(--soft);display:flex;align-items:center;gap:.5rem}
+.options select{background:#1a1a20;color:var(--parchment);border:1px solid var(--line);font-size:.8rem;padding:.45rem .6rem}
+.options select:disabled{opacity:.45}
+.status-bar{width:100%;max-width:860px;min-height:3.9rem;display:flex;align-items:center;justify-content:center;text-align:center;padding:.6rem 1rem;font-size:.85rem;line-height:1.5;border:1px solid var(--turn);margin-bottom:1.2rem;transition:border-color .25s}
+.main-area{display:grid;grid-template-columns:minmax(0,560px) 270px;gap:1.5rem;width:100%;max-width:860px;align-items:start}
+#board{width:100%;height:auto;display:block;touch-action:manipulation;cursor:pointer}
+.sidebar{display:flex;flex-direction:column;gap:1rem}
+.panel{border:1px solid rgba(196,151,42,.2);background:rgba(0,0,0,.25);padding:.9rem}
+.panel h2{font-size:.78rem;font-weight:500;color:var(--gold);margin-bottom:.6rem}
+.controls{display:flex;gap:.6rem}
+.ctrl-btn{flex:1;background:none;border:1px solid var(--line);color:var(--gold);font-size:.8rem;padding:.6rem .4rem;cursor:pointer}
+.ctrl-btn:hover:not(:disabled){background:rgba(196,151,42,.12)}
+.ctrl-btn:disabled{opacity:.4;cursor:default}
+.key{width:100%;border-collapse:collapse;font-size:.76rem;line-height:1.4}
+.key td{padding:.22rem 0;vertical-align:top}
+.key td:first-child{font-family:var(--han);font-size:1rem;white-space:nowrap;padding-right:.7rem;line-height:1.2}
+.key .r{color:#f0826c}.key .b{color:#cfd3dc}
+.key small{display:block;color:var(--soft);font-size:.72rem}
+.taken{font-family:var(--han);font-size:1.05rem;min-height:1.6rem;letter-spacing:.1em}
+.taken.r{color:#f0826c}.taken.b{color:#cfd3dc}
+.none{font-family:'DM Mono',monospace;font-size:.74rem;color:var(--soft);letter-spacing:0}
+dialog{margin:auto;background:#1e1408;color:var(--parchment);border:1px solid var(--line);padding:1.6rem;width:min(540px,92vw);max-height:85vh;overflow-y:auto}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--gold);margin-bottom:.8rem}
+dialog p,dialog li{font-size:.82rem;line-height:1.65;margin-bottom:.55rem}
+dialog ul{padding-left:1.2rem}
+dialog .ctrl-btn{padding:.6rem 1.4rem;margin-right:.5rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.piece{transition:transform .22s ease-out}
+.han{font-family:var(--han);font-weight:700}
+#cursor{visibility:hidden}
+#board:focus-visible #cursor{visibility:visible}
+@media(max-width:760px){
+ body{padding:1.2rem .6rem 3rem}
+ .main-area{grid-template-columns:minmax(0,1fr);gap:1rem}
+ .status-bar{margin-bottom:.8rem}
+}
+@media(prefers-reduced-motion:reduce){.piece{transition:none}}
+</style>
+</head>
+<body>
+<a href="../index.html" class="back-link">← The Game Keeper</a>
+<h1 class="game-title">Xiangqi</h1>
+<p class="game-subtitle">China · Chinese Chess</p>
+
+<div class="options">
+  <label>Players
+    <select id="mode">
+      <option value="red">You (Red) vs computer</option>
+      <option value="black">You (Black) vs computer</option>
+      <option value="two">2 players, one screen</option>
+    </select>
+  </label>
+  <label>Computer
+    <select id="level">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard">Hard</option>
+    </select>
+  </label>
+  <label>Pieces
+    <select id="face">
+      <option value="han">Chinese</option>
+      <option value="eng">English</option>
+    </select>
+  </label>
+</div>
+
+<div class="status-bar" id="status" role="status" aria-live="polite"></div>
+<div class="sr" id="spoken" aria-live="assertive"></div>
+
+<div class="main-area">
+  <svg id="board" viewBox="0 0 9.4 10.4" tabindex="0" role="application" aria-label="Xiangqi board. Use the arrow keys to move around and Enter to choose."></svg>
+  <div class="sidebar">
+    <div class="controls">
+      <button class="ctrl-btn" id="undoBtn">Undo</button>
+      <button class="ctrl-btn" id="rulesBtn">Rules</button>
+      <button class="ctrl-btn" id="newBtn">New game</button>
+    </div>
+    <div class="panel"><h2>Pieces</h2><table class="key" id="key"></table></div>
+    <div class="panel"><h2>Captured</h2><div class="taken b" id="takenB"></div><div class="taken r" id="takenR"></div></div>
+  </div>
+</div>
+
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">How to play Xiangqi</h2>
+  <p>Trap the enemy general. Red moves first, and pieces sit on the points where lines cross, not inside the squares. You capture by landing on an enemy piece.</p>
+  <ul>
+    <li><strong>General:</strong> one step straight, and never leaves the palace (the box with the diagonal lines).</li>
+    <li><strong>Advisor:</strong> one step diagonally, also inside the palace.</li>
+    <li><strong>Elephant:</strong> exactly two steps diagonally. It can't jump over a piece or cross the river.</li>
+    <li><strong>Horse:</strong> one step straight, then one diagonally outward. A piece right next to it blocks it in that direction.</li>
+    <li><strong>Chariot:</strong> any distance in a straight line, like a rook.</li>
+    <li><strong>Cannon:</strong> moves like a chariot, but to capture it must jump over exactly one piece.</li>
+    <li><strong>Soldier:</strong> one step forward. After crossing the river it can also step sideways. It never moves back.</li>
+  </ul>
+  <p><strong>Facing generals:</strong> the two generals can never face each other along an open column.</p>
+  <p><strong>Winning:</strong> you win if your opponent can't escape check. You also win if they have no legal move at all, which would be a draw in Western chess.</p>
+  <p><strong>Repeating:</strong> if the same position comes up three times, the game is a draw. But if one side was giving check the whole time, that side loses. The game is also drawn after 60 moves each without a capture. Tournament rules on repeating are more detailed.</p>
+  <button class="ctrl-btn" id="rulesClose">Close</button>
+</dialog>
+
+<dialog id="end" aria-labelledby="endTitle">
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <button class="ctrl-btn" id="again">Play again</button>
+  <button class="ctrl-btn" id="look">See the board</button>
+</dialog>
+
+<script>
+/* ===== ENGINE ===== */
+// Board: 90 points, row 0 at the top (Black), row 9 at the bottom (Red).
+// Red pieces are positive, Black negative.
+const K=1, A=2, E=3, H=4, R=5, C=6, P=7;
+const VALUE = [0, 100000, 200, 200, 400, 900, 450, 100];
+const ORTH = [[-1,0],[1,0],[0,-1],[0,1]], DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+
+function startBoard() {
+  const b = new Array(90).fill(0), back = [R,H,E,A,K,A,E,H,R];
+  back.forEach((p,c) => { b[c] = -p; b[81+c] = p; });
+  [1,7].forEach(c => { b[18+c] = -C; b[63+c] = C; });
+  [0,2,4,6,8].forEach(c => { b[27+c] = -P; b[54+c] = P; });
+  return b;
+}
+// All moves, before checking the safety of the general. Moves are from*100+to.
+function pseudo(b, side, capturesOnly) {
+  const out = [];
+  for (let f = 0; f < 90; f++) {
+    const piece = b[f] * side;
+    if (piece <= 0) continue;
+    const r = (f / 9) | 0, c = f % 9;
+    const add = (y,x) => {
+      const t = y*9 + x, v = b[t] * side;
+      if (v < 0 || (v === 0 && !capturesOnly)) out.push(f*100 + t);
+    };
+    const palace = (y,x) => x > 2 && x < 6 && (side > 0 ? y > 6 && y < 10 : y >= 0 && y < 3);
+    if (piece === K) {
+      for (const [dy,dx] of ORTH) if (palace(r+dy,c+dx)) add(r+dy,c+dx);
+      for (let y = r - side; y >= 0 && y < 10; y -= side) {   // facing generals
+        const v = b[y*9+c];
+        if (v) { if (v * side === -K) out.push(f*100 + y*9 + c); break; }
+      }
+    } else if (piece === A) {
+      for (const [dy,dx] of DIAG) if (palace(r+dy,c+dx)) add(r+dy,c+dx);
+    } else if (piece === E) {
+      for (const [dy,dx] of DIAG) {
+        const y = r + 2*dy, x = c + 2*dx;
+        if (x >= 0 && x < 9 && (side > 0 ? y > 4 && y < 10 : y >= 0 && y < 5) && !b[(r+dy)*9+c+dx]) add(y,x);
+      }
+    } else if (piece === H) {
+      for (const [dy,dx] of ORTH) {
+        const ly = r+dy, lx = c+dx;
+        if (ly < 0 || ly > 9 || lx < 0 || lx > 8 || b[ly*9+lx]) continue;
+        for (const s of [-1,1]) {
+          const y = r + 2*dy + (dy ? 0 : s), x = c + 2*dx + (dx ? 0 : s);
+          if (y >= 0 && y < 10 && x >= 0 && x < 9) add(y,x);
+        }
+      }
+    } else if (piece === R || piece === C) {
+      for (const [dy,dx] of ORTH) {
+        let y = r+dy, x = c+dx, jumped = false;
+        for (; y >= 0 && y < 10 && x >= 0 && x < 9; y += dy, x += dx) {
+          const v = b[y*9+x] * side;
+          if (!jumped) {
+            if (v === 0) { if (!capturesOnly) out.push(f*100 + y*9 + x); }
+            else if (piece === R) { if (v < 0) out.push(f*100 + y*9 + x); break; }
+            else jumped = true;
+          } else if (v) { if (v < 0) out.push(f*100 + y*9 + x); break; }
+        }
+      }
+    } else {
+      if (r - side >= 0 && r - side < 10) add(r - side, c);
+      if (side > 0 ? r < 5 : r > 4) { if (c > 0) add(r,c-1); if (c < 8) add(r,c+1); }
+    }
+  }
+  return out;
+}
+function inCheck(b, side) {
+  return pseudo(b, -side, true).some(m => b[m % 100] === K * side);
+}
+function legal(b, side) {
+  return pseudo(b, side, false).filter(m => {
+    const f = (m / 100) | 0, t = m % 100, took = b[t];
+    b[t] = b[f]; b[f] = 0;
+    const ok = !inCheck(b, side);
+    b[f] = b[t]; b[t] = took;
+    return ok;
+  });
+}
+
+// Position values, seen from Red's side
+const PLACE = (() => {
+  const t = Array.from({length:8}, () => new Array(90).fill(0));
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
+    const i = r*9+c, mid = 4 - Math.abs(c-4), up = 9 - r;
+    t[K][i] = r === 9 && c === 4 ? 12 : -8 * up;
+    t[A][i] = r === 8 && c === 4 ? 6 : 0;
+    t[E][i] = c === 4 ? 12 : c === 0 || c === 8 ? -10 : 0;
+    t[H][i] = mid*6 + Math.min(up,7)*6 - (r === 9 ? 15 : 0);
+    t[R][i] = mid*4 + (up > 0 ? 12 : 0) + (up > 4 ? 10 : 0);
+    t[C][i] = mid*7 + (up === 9 ? 10 : 0);
+    t[P][i] = r > 4 ? (6-r)*8 + (c === 4 ? 12 : 0) : r === 0 ? 20 : 70 + up*4 + mid*12;
+  }
+  return t;
+})();
+function evaluate(b, side) {
+  let s = 0;
+  for (let i = 0; i < 90; i++) {
+    const p = b[i];
+    if (p > 0) s += VALUE[p] + PLACE[p][i];
+    else if (p < 0) s -= VALUE[-p] + PLACE[-p][89-i];
+  }
+  return s * side;
+}
+let deadline = Infinity, nodes = 0;
+const OUT_OF_TIME = {};
+function order(b, moves, killer) {
+  const score = m => {
+    const v = b[m % 100];
+    return v ? 10000 + VALUE[Math.abs(v)]*10 - VALUE[Math.abs(b[(m/100)|0])]/100 : m === killer ? 5000 : 0;
+  };
+  return moves.map(m => [score(m), m]).sort((x,y) => y[0]-x[0]).map(x => x[1]);
+}
+// No legal move is a loss in Xiangqi, so "the general gets captured" covers
+// both checkmate and stalemate.
+function search(b, side, depth, alpha, beta, ply, killers) {
+  if ((++nodes & 1023) === 0 && Date.now() > deadline) throw OUT_OF_TIME;
+  const quiet = depth <= 0;
+  if (quiet) {
+    const stand = evaluate(b, side);
+    if (stand >= beta || ply > 24) return stand;
+    if (stand > alpha) alpha = stand;
+  }
+  const moves = order(b, pseudo(b, side, quiet), killers[ply]);
+  let best = quiet ? alpha : -90000 + ply;
+  for (const m of moves) {
+    const f = (m / 100) | 0, t = m % 100, took = b[t];
+    if (took === -K * side) return 90000 - ply;
+    b[t] = b[f]; b[f] = 0;
+    let v;
+    try { v = -search(b, -side, depth-1, -beta, -Math.max(alpha,best), ply+1, killers); }
+    finally { b[f] = b[t]; b[t] = took; }
+    if (v > best) best = v;
+    if (best >= beta) { if (!took) killers[ply] = m; break; }
+  }
+  return best;
+}
+// seen(key) says how often a position has already occurred
+function chooseMove(b, side, level, seen) {
+  const conf = {easy:{depth:1, noise:140, ms:500}, medium:{depth:2, noise:25, ms:700}, hard:{depth:8, noise:0, ms:1000}}[level];
+  let list = legal(b, side).map(m => ({m, v:0, extra:(Math.random()-.5) * (conf.noise || 4)}));
+  if (list.length < 2) return list.length ? list[0].m : null;
+  list.forEach(x => {
+    const c = b.slice(); c[x.m % 100] = c[(x.m/100)|0]; c[(x.m/100)|0] = 0;
+    x.extra -= seen(keyOf(c, -side)) * 150;
+  });
+  deadline = Date.now() + conf.ms;
+  let best = null;
+  const killers = [];
+  try {
+    for (let d = 1; d <= conf.depth; d++) {
+      let top = -Infinity, pick = null;
+      for (const x of list) {
+        const f = (x.m/100)|0, t = x.m % 100, took = b[t];
+        b[t] = b[f]; b[f] = 0;
+        // Easy ignores follow-up captures, so it sometimes leaves pieces hanging
+        try {
+          x.v = x.extra + (level === 'easy' && !inCheck(b, -side) ? evaluate(b, side)
+            : -search(b, -side, d-1, -Infinity, conf.noise ? Infinity : -(top - x.extra), 1, killers));
+        } finally { b[f] = b[t]; b[t] = took; }
+        if (x.v > top) { top = x.v; pick = x.m; }
+      }
+      best = pick;
+      list.sort((x,y) => y.v - x.v);
+      if (top > 80000) break;
+    }
+  } catch (e) { if (e !== OUT_OF_TIME) throw e; }
+  deadline = Infinity;
+  return best === null ? list[0].m : best;
+}
+const keyOf = (b, side) => b.join() + '|' + side;
+// history: [{key, side (who moved), check, took}], history[0] is the start
+function verdict(b, side, history) {
+  if (!legal(b, side).length) return {winner:-side, why: inCheck(b, side) ? 'mate' : 'stuck'};
+  const now = history.length - 1, same = [];
+  history.forEach((h,i) => { if (h.key === history[now].key) same.push(i); });
+  if (same.length >= 3) {
+    const loop = history.slice(same[same.length-3] + 1);
+    const always = s => loop.filter(h => h.side === s).every(h => h.check);
+    if (always(1) !== always(-1)) return {winner: always(1) ? -1 : 1, why:'perpetual'};
+    return {winner:0, why:'repeat'};
+  }
+  if (history.length > 120 && history.slice(-120).every(h => !h.took)) return {winner:0, why:'quiet'};
+  return null;
+}
+/* ===== END ENGINE ===== */
+
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const NAMES = ['', 'General','Advisor','Elephant','Horse','Chariot','Cannon','Soldier'];
+const RED = ' 帥仕相傌俥炮兵', BLACK = ' 將士象馬車砲卒';
+const HOW = ['', 'one step straight, inside the palace','one step diagonally, inside the palace','two steps diagonally, on its own side',
+  'one step straight, then one diagonally','any distance in a straight line','slides, but jumps one piece to capture','one step forward, or sideways past the river'];
+const RCOL = '#b3261a', BCOL = '#1b1b22';
+let b, side, history, stack, human, sel = -1, options = [], over, run = 0, busy, els = {}, last = null, cur = 85, flip = false;
+let gGrid, gMarks, gPieces, cursor;
+
+const han = p => p > 0 ? RED[p] : BLACK[-p];
+const team = s => s > 0 ? 'Red' : 'Black';
+const xy = sq => { if (flip) sq = 89 - sq; return [sq % 9 + .7, ((sq / 9) | 0) + .7]; };
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function drawBoard() {
+  const s = $('board');
+  s.replaceChildren();
+  el('rect', {width:9.4, height:10.4, fill:'#5b2a17'}, s);
+  el('rect', {x:.1, y:.1, width:9.2, height:10.2, fill:'#e6c98d'}, s);
+  gGrid = el('g', {transform:'translate(.7 .7)', stroke:'#5b2a17', 'stroke-width':.025, fill:'none', 'stroke-linecap':'round'}, s);
+  el('rect', {x:-.1, y:-.1, width:8.2, height:9.2, 'stroke-width':.05}, gGrid);
+  let d = '';
+  for (let r = 0; r < 10; r++) d += `M0 ${r}H8`;
+  for (let c = 0; c < 9; c++) d += c === 0 || c === 8 ? `M${c} 0V9` : `M${c} 0V4M${c} 5V9`;
+  d += 'M3 0L5 2M5 0L3 2M3 9L5 7M5 9L3 7';
+  // Corner ticks marking the cannon and soldier points
+  [[1,2],[7,2],[1,7],[7,7],[0,3],[2,3],[4,3],[6,3],[8,3],[0,6],[2,6],[4,6],[6,6],[8,6]].forEach(([c,r]) => {
+    [-1,1].forEach(x => { if (c + x < 0 || c + x > 8) return;
+      [-1,1].forEach(y => d += `M${c+x*.08} ${r+y*.24}V${r+y*.08}H${c+x*.24}`); });
+  });
+  el('path', {d}, gGrid);
+  [['楚 河',2.7],['漢 界',6.7]].forEach(([t,x]) => {
+    el('text', {x, y:5.4, 'text-anchor':'middle', class:'han', 'font-size':.56, fill:'#5b2a17', opacity:.75}, s).textContent = t;
+  });
+  gMarks = el('g', {}, s);
+  gPieces = el('g', {}, s);
+  cursor = el('rect', {id:'cursor', width:.98, height:.98, fill:'none', stroke:'#1546b0', 'stroke-width':.07}, s);
+}
+function buildPieces() {
+  els = {};
+  gPieces.replaceChildren();
+  const eng = $('face').value === 'eng';
+  b.forEach((p,sq) => {
+    if (!p) return;
+    const e = el('g', {class:'piece'}, gPieces), col = p > 0 ? RCOL : BCOL;
+    el('circle', {cy:.045, r:.44, fill:'#6d4420'}, e);
+    el('circle', {r:.43, fill:'#fbf0d6', stroke:col, 'stroke-width':.035}, e);
+    el('circle', {r:.355, fill:'none', stroke:col, 'stroke-width':.025}, e);
+    el('text', eng ? {y:.1, 'text-anchor':'middle', 'font-size':.29, 'font-weight':700, 'font-family':'system-ui,sans-serif', fill:col}
+                   : {y:.185, 'text-anchor':'middle', 'font-size':.5, class:'han', fill:col}, e).textContent = eng ? NAMES[Math.abs(p)].slice(0,3) : han(p);
+    els[sq] = e;
+    put(e, sq);
+  });
+}
+function put(e, sq) { const [x,y] = xy(sq); e.style.transform = `translate(${x}px,${y}px)`; }
+
+function marks() {
+  gMarks.replaceChildren();
+  const box = (sq, col, w) => { const [x,y] = xy(sq); el('rect', {x:x-.47, y:y-.47, width:.94, height:.94, rx:.08, fill:col, opacity:w}, gMarks); };
+  if (last) { box((last/100)|0, '#c4972a', .55); box(last % 100, '#c4972a', .8); }
+  if (inCheck(b, side)) box(b.indexOf(K * side), '#d0301c', .85);
+  if (sel >= 0) box(sel, '#1f7a4d', .9);
+  // Target dots go above the pieces, so rebuild that small layer each time
+  const old = $('targets'); if (old) old.remove();
+  const g = el('g', {id:'targets'}, $('board'));
+  options.forEach(m => {
+    const [cx,cy] = xy(m % 100);
+    if (b[m % 100]) el('circle', {cx, cy, r:.46, fill:'none', stroke:'#1f7a4d', 'stroke-width':.09}, g);
+    else el('circle', {cx, cy, r:.14, fill:'#1f7a4d', stroke:'#fbf0d6', 'stroke-width':.03}, g);
+  });
+  $('board').appendChild(cursor);
+  const [x,y] = xy(cur);
+  cursor.setAttribute('x', x-.49); cursor.setAttribute('y', y-.49);
+}
+function side2move() { return human === 0 || side === human; }
+function refresh(text) {
+  document.documentElement.style.setProperty('--turn', side > 0 ? '#e0563a' : '#aab0bf');
+  marks();
+  const show = (id, s) => {
+    const gone = stack.map(x => x.took).filter(p => p * s > 0).sort((x,y) => VALUE[Math.abs(y)] - VALUE[Math.abs(x)]);
+    $(id).innerHTML = gone.length ? gone.map(han).join('') : `<span class="none">No ${team(s)} pieces yet</span>`;
+  };
+  show('takenB', -1); show('takenR', 1);
+  $('undoBtn').disabled = busy || !stack.some(x => human === 0 || x.side === human);
+  $('status').textContent = text || turnText();
+}
+function turnText() {
+  const check = inCheck(b, side);
+  if (!side2move()) return (check ? 'Check! ' : '') + `${team(side)} is thinking…`;
+  if (human === 0) return `${team(side)} to move.` + (check ? ' Your general is in check!' : '');
+  return check ? 'Your general is in check! Protect it.' : `Your turn. You're playing ${team(side)}.`;
+}
+
+function newGame() {
+  run++;
+  const mode = $('mode').value;
+  human = mode === 'two' ? 0 : mode === 'red' ? 1 : -1;
+  flip = human === -1;
+  cur = flip ? 4 : 85;
+  $('level').disabled = human === 0;
+  if ($('end').open) $('end').close();
+  b = startBoard(); side = 1; stack = []; last = null; sel = -1; options = []; over = false; busy = false;
+  history = [{key:keyOf(b, side), side:0, check:false, took:0}];
+  buildPieces();
+  next();
+}
+function next() {
+  const end = verdict(b, side, history);
+  if (end) return finish(end);
+  busy = !side2move();
+  refresh();
+  if (busy) {
+    const id = run;
+    // The pause lets the last move finish sliding before the computer thinks
+    setTimeout(() => {
+      if (id !== run) return;
+      const m = chooseMove(b, side, $('level').value, k => history.filter(h => h.key === k).length);
+      busy = false;
+      play(m);
+    }, 350);
+  }
+}
+function play(m) {
+  const f = (m/100)|0, t = m % 100, took = b[t], piece = b[f];
+  if (els[t]) els[t].remove();
+  els[t] = els[f]; delete els[f];
+  gPieces.appendChild(els[t]);
+  put(els[t], t);
+  b[t] = piece; b[f] = 0;
+  stack.push({m, took, side, last});
+  last = m; sel = -1; options = [];
+  history.push({key:keyOf(b, -side), side, check:inCheck(b, -side), took});
+  $('spoken').textContent = `${team(side)} ${NAMES[Math.abs(piece)]} to ${where(t)}` + (took ? `, takes ${NAMES[Math.abs(took)]}` : '');
+  side = -side;
+  next();
+}
+function undo() {
+  if (busy || !stack.length) return;
+  run++;
+  if ($('end').open) $('end').close();
+  do {
+    const u = stack.pop(), f = (u.m/100)|0, t = u.m % 100;
+    b[f] = b[t]; b[t] = u.took; side = u.side; last = u.last;
+    history.pop();
+  } while (human !== 0 && side !== human && stack.length);
+  sel = -1; options = []; over = false;
+  buildPieces();
+  next();
+}
+function finish(end) {
+  over = true; busy = false;
+  const w = end.winner, loser = team(-w);
+  const title = w === 0 ? "It's a draw" : human === 0 ? `${team(w)} wins!` : w === human ? 'You win!' : 'The computer wins';
+  const text = {mate:`Checkmate. ${loser}'s general has no escape.`, stuck:`${loser} has no legal move, which counts as a loss in Xiangqi.`,
+    perpetual:`${loser} kept giving check in a repeating position, which isn't allowed.`, repeat:'The same position came up three times.',
+    quiet:'Sixty moves each passed without a capture.'}[end.why];
+  refresh(`${title}. ${text}`.replace('!.', '!'));
+  $('endTitle').textContent = title;
+  $('endText').textContent = text;
+  const id = run;
+  setTimeout(() => { if (id === run && !$('end').open) $('end').showModal(); }, 700);
+}
+function pick(sq) {
+  if (over || busy || !side2move()) return;
+  const m = options.find(m => m % 100 === sq);
+  if (m !== undefined) return play(m);
+  if (b[sq] * side > 0 && sq !== sel) {
+    sel = sq;
+    options = legal(b, side).filter(m => ((m/100)|0) === sq);
+    const t = Math.abs(b[sq]);
+    refresh(`${NAMES[t]} ${han(b[sq])}: ${HOW[t]}.` + (options.length ? '' : ' It has no legal move right now.'));
+  } else { sel = -1; options = []; refresh(); }
+}
+const where = sq => `column ${sq % 9 + 1}, row ${((sq/9)|0) + 1}`;
+
+$('board').addEventListener('click', ev => {
+  const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform($('board').getScreenCTM().inverse());
+  const c = Math.round(p.x - .7), r = Math.round(p.y - .7);
+  if (c < 0 || c > 8 || r < 0 || r > 9) return;
+  cur = flip ? 89 - (r*9+c) : r*9+c;
+  pick(cur);
+});
+$('board').addEventListener('keydown', ev => {
+  const step = {ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1]}[ev.key];
+  if (step) {
+    ev.preventDefault();
+    const s = flip ? -1 : 1, r = ((cur/9)|0) + step[0]*s, c = cur % 9 + step[1]*s;
+    if (r < 0 || r > 9 || c < 0 || c > 8) return;
+    cur = r*9 + c;
+    marks();
+    const p = b[cur];
+    $('spoken').textContent = `${where(cur)}, ${p ? team(p) + ' ' + NAMES[Math.abs(p)] : 'empty'}` + (options.some(m => m % 100 === cur) ? ', can move here' : '');
+  } else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(cur); }
+});
+$('key').innerHTML = NAMES.slice(1).map((n,i) => `<tr><td><span class="r">${RED[i+1]}</span> <span class="b">${BLACK[i+1]}</span></td><td>${n}<small>${HOW[i+1]}</small></td></tr>`).join('');
+$('undoBtn').onclick = undo;
+$('newBtn').onclick = $('again').onclick = $('mode').onchange = newGame;
+$('face').onchange = buildPieces;
+$('look').onclick = () => $('end').close();
+$('rulesBtn').onclick = () => $('rules').showModal();
+$('rulesClose').onclick = () => $('rules').close();
+
+drawBoard();
+newGame();
+</script>
+</body>
+</html>
