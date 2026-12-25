@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Pachisi | The Game Keeper</title>
+<meta name="description" content="Play Pachisi, India's classic cowrie-shell race game, in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#c4972a;--parchment:#f0ede4;--soft:rgba(240,237,228,.72);--line:rgba(196,151,42,.35);--turn:#e0563a}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e1018;color:var(--parchment);font-family:'DM Mono',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:2rem 1rem 4rem;
+background-image:radial-gradient(ellipse at 20% 30%,rgba(180,50,30,.1) 0%,transparent 60%),radial-gradient(ellipse at 80% 70%,rgba(196,151,42,.07) 0%,transparent 50%)}
+button,select{font-family:inherit}
+:focus-visible{outline:2px solid var(--parchment);outline-offset:3px}
+.back-link{align-self:flex-start;color:var(--gold);text-decoration:none;font-size:.8rem;letter-spacing:.06em;margin-bottom:1.5rem}
+.back-link:hover{color:var(--parchment)}
+.game-title{font-family:'Playfair Display',serif;font-size:2.4rem;text-align:center}
+.game-subtitle{font-size:.7rem;letter-spacing:.2em;color:var(--gold);text-transform:uppercase;margin:.2rem 0 1.4rem;text-align:center}
+.options{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;justify-content:center;margin-bottom:1.2rem}
+.options label{font-size:.78rem;color:var(--soft);display:flex;align-items:center;gap:.5rem}
+.options select{background:#1a1a20;color:var(--parchment);border:1px solid var(--line);font-size:.8rem;padding:.45rem .6rem}
+.status-bar{width:100%;max-width:880px;min-height:3.4rem;display:flex;align-items:center;justify-content:center;text-align:center;padding:.6rem 1rem;font-size:.85rem;line-height:1.5;border:1px solid var(--turn);margin-bottom:1.2rem;transition:border-color .25s}
+.main-area{display:grid;grid-template-columns:minmax(0,600px) 250px;gap:1.5rem;width:100%;max-width:880px;align-items:start}
+#board{width:100%;height:auto;display:block;touch-action:manipulation}
+.sidebar{display:flex;flex-direction:column;gap:1rem}
+.panel{border:1px solid rgba(196,151,42,.2);background:rgba(0,0,0,.25);padding:.9rem}
+.panel h2{font-size:.78rem;font-weight:500;color:var(--gold);margin-bottom:.6rem}
+#shells{display:grid;grid-template-columns:repeat(6,1fr);gap:.2rem;margin-bottom:.4rem}
+#shells svg{width:100%;height:auto;display:block}
+#shells.tossing svg{animation:toss .5s ease-in-out}
+#shells.tossing svg:nth-child(even){animation-delay:.05s}
+@keyframes toss{0%{transform:none}45%{transform:translateY(-16px) rotate(200deg)}100%{transform:rotate(360deg)}}
+#throwText{font-size:.78rem;color:var(--soft);min-height:2.4em;line-height:1.5}
+.roll-btn{width:100%;padding:.85rem;border:0;background:var(--gold);color:#14100a;font-size:.88rem;font-weight:500;cursor:pointer;margin-top:.4rem}
+.roll-btn:hover:not(:disabled){background:#dbae42}
+.roll-btn:disabled{background:rgba(196,151,42,.16);color:rgba(240,237,228,.5);cursor:default}
+.player-row{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;padding:.3rem .4rem;border-left:3px solid transparent}
+.player-row.on{border-left-color:var(--turn);background:rgba(255,255,255,.05)}
+.pips{display:flex;gap:4px}
+.pip{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--c)}
+.pip.in{background:var(--c)}
+.controls{display:flex;gap:.6rem}
+.ctrl-btn{flex:1;background:none;border:1px solid var(--line);color:var(--gold);font-size:.8rem;padding:.6rem;cursor:pointer}
+.ctrl-btn:hover{background:rgba(196,151,42,.12)}
+#log{list-style:none;height:8.5rem;overflow-y:auto;font-size:.74rem;line-height:1.6;color:var(--soft)}
+dialog{margin:auto;background:#1e1408;color:var(--parchment);border:1px solid var(--line);padding:1.6rem;width:min(520px,92vw);max-height:85vh;overflow-y:auto}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog h2{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--gold);margin-bottom:.8rem}
+dialog p,dialog li{font-size:.82rem;line-height:1.65;margin-bottom:.55rem}
+dialog ul{padding-left:1.2rem}
+dialog table{border-collapse:collapse;font-size:.8rem;margin:.3rem 0 .9rem}
+dialog td,dialog th{border-bottom:1px solid var(--line);padding:.3rem 1.2rem .3rem 0;text-align:left;font-weight:400}
+dialog .ctrl-btn{padding:.6rem 1.4rem;flex:none}
+.piece{transition:transform .13s linear}
+.movable{cursor:pointer}
+.halo{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(max-width:760px){
+ body{padding:1.2rem .6rem 3rem}
+ .main-area{grid-template-columns:minmax(0,1fr);gap:1rem}
+ .status-bar{margin-bottom:.8rem}
+}
+@media(prefers-reduced-motion:reduce){.piece{transition:none}.halo,#shells.tossing svg{animation:none}}
+</style>
+</head>
+<body>
+<a href="../index.html" class="back-link">← The Game Keeper</a>
+<h1 class="game-title">Pachisi</h1>
+<p class="game-subtitle">India · 6th Century · The National Game</p>
+
+<div class="options">
+  <label>Players
+    <select id="mode">
+      <option value="cpu1">You vs computer</option>
+      <option value="cpu3">You vs 3 computers</option>
+      <option value="two">2 players, one screen</option>
+      <option value="four">4 players, one screen</option>
+    </select>
+  </label>
+  <label>Length
+    <select id="count">
+      <option value="2">Quick (2 pieces each)</option>
+      <option value="4">Full (4 pieces each)</option>
+    </select>
+  </label>
+</div>
+
+<div class="status-bar" id="status" role="status" aria-live="polite"></div>
+
+<div class="main-area">
+  <svg id="board" viewBox="-0.3 -0.3 19.6 19.6" role="group" aria-label="Pachisi board"></svg>
+  <div class="sidebar">
+    <div class="panel">
+      <h2>Cowrie shells</h2>
+      <div id="shells" aria-hidden="true"></div>
+      <p id="throwText"></p>
+      <button class="roll-btn" id="roll">Throw shells</button>
+    </div>
+    <div class="panel"><h2>Pieces home</h2><div id="players"></div></div>
+    <div class="controls">
+      <button class="ctrl-btn" id="rulesBtn">Rules</button>
+      <button class="ctrl-btn" id="newBtn">New game</button>
+    </div>
+    <div class="panel"><h2>Game log</h2><ul id="log" tabindex="0" aria-label="Game log"></ul></div>
+  </div>
+</div>
+
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">How to play Pachisi</h2>
+  <p>Race your pieces out of the centre, down your own middle lane, anticlockwise around the whole board, and back up your lane. The first player to bring every piece home wins.</p>
+  <p>Throw six cowrie shells and count the ones that land with the opening facing up:</p>
+  <table>
+    <tr><th>Openings up</th><th>Move</th></tr>
+    <tr><td>None</td><td>25, a grace throw</td></tr>
+    <tr><td>1</td><td>10, a grace throw</td></tr>
+    <tr><td>2, 3, 4 or 5</td><td>The same number</td></tr>
+    <tr><td>6</td><td>6, a grace throw</td></tr>
+  </table>
+  <ul>
+    <li><strong>Grace throws</strong> (6, 10 and 25) can bring a new piece out of the centre, and they earn another throw.</li>
+    <li><strong>Starting out:</strong> if you have no pieces on the board, any throw brings one out.</li>
+    <li><strong>Capturing:</strong> land on a single rival piece to send it back to the centre. You also get another throw.</li>
+    <li><strong>Safe squares</strong> are marked with a cross. A piece there can't be captured, and rivals can't land on it.</li>
+    <li><strong>Castles:</strong> two of your pieces on one square can't be captured, and rivals can't pass them.</li>
+    <li><strong>Going home:</strong> any throw large enough to reach the centre brings a piece home.</li>
+  </ul>
+  <p>Pachisi is traditionally played by four people in two partnerships. Here, everyone plays for themselves. House rules vary across India, and some of these are simplified to keep the game moving.</p>
+  <button class="ctrl-btn" id="rulesClose">Close</button>
+</dialog>
+
+<dialog id="win" aria-labelledby="winTitle">
+  <h2 id="winTitle"></h2>
+  <p id="winText"></p>
+  <button class="ctrl-btn" id="again">Play again</button>
+</dialog>
+
+<script>
+/* ===== ENGINE ===== */
+// A piece's position is the number of steps travelled:
+// 0 = waiting in the centre, 1-8 down its lane, 9-75 around the board,
+// 76-83 back up the lane, 84 = home.
+const HOME = 84;
+const SEATS = [
+  {name:'Red',    color:'#e0563a'},
+  {name:'Green',  color:'#3fae68'},
+  {name:'Blue',   color:'#5b8df0'},
+  {name:'Yellow', color:'#e6bf3c'}
+];
+const key = (r,c) => r + ',' + c;
+const turnCell = ([r,c]) => [9 - (c - 9), 9 + (r - 9)];   // rotate 90 degrees anticlockwise
+
+const ROUTES = (() => {
+  const quarter = [[18,9]];
+  for (let r = 18; r >= 11; r--) quarter.push([r,10]);
+  for (let c = 11; c <= 18; c++) quarter.push([10,c]);
+  let loop = [], q = quarter;
+  for (let i = 0; i < 4; i++) { loop = loop.concat(q); q = q.map(turnCell); }
+  const lane = [];
+  for (let r = 11; r <= 17; r++) lane.push([r,9]);
+  let route = [null, ...lane, ...loop, loop[0], ...lane.slice().reverse(), null];
+  const out = [];
+  for (let s = 0; s < 4; s++) { out.push(route); route = route.map(x => x && turnCell(x)); }
+  return out;
+})();
+
+const SAFE = new Set();
+[[18,9],[15,8],[15,10]].forEach(cell => {
+  for (let i = 0; i < 4; i++) { SAFE.add(key(...cell)); cell = turnCell(cell); }
+});
+
+const cellOf = (seat, step) => { const c = ROUTES[seat][step]; return c ? key(...c) : null; };
+const scoreShells = up => up === 0 ? 25 : up === 1 ? 10 : up;
+const isGrace = n => n === 6 || n === 10 || n === 25;
+
+function makeGame(seats, count) {
+  const pieces = {};
+  seats.forEach(s => pieces[s] = Array(count).fill(0));
+  return {seats, pieces, turn: seats[0], winner: null};
+}
+function rivalsAt(g, seat, cell) {
+  const found = [];
+  if (cell) g.seats.forEach(s => {
+    if (s !== seat) g.pieces[s].forEach((p,i) => { if (cellOf(s,p) === cell) found.push({seat:s, i}); });
+  });
+  return found;
+}
+function moveFor(g, seat, i, n) {
+  const from = g.pieces[seat][i];
+  if (from === HOME) return null;
+  if (from === 0 && !isGrace(n) && g.pieces[seat].some(p => p > 0 && p < HOME)) return null;
+  const to = Math.min(HOME, from + n);
+  for (let s = from + 1; s <= to; s++) if (rivalsAt(g, seat, cellOf(seat,s)).length > 1) return null;
+  const cell = cellOf(seat, to), there = rivalsAt(g, seat, cell);
+  if (there.length && SAFE.has(cell)) return null;
+  return {i, from, to, captures: there};
+}
+function legalMoves(g, n) {
+  return g.pieces[g.turn].map((_,i) => moveFor(g, g.turn, i, n)).filter(Boolean);
+}
+function applyMove(g, m) {
+  g.pieces[g.turn][m.i] = m.to;
+  m.captures.forEach(c => g.pieces[c.seat][c.i] = 0);
+  if (g.pieces[g.turn].every(p => p === HOME)) g.winner = g.turn;
+}
+const nextSeat = g => g.seats[(g.seats.indexOf(g.turn) + 1) % g.seats.length];
+
+const ODDS = {2:15/64, 3:20/64, 4:15/64, 5:6/64, 6:1/64, 10:6/64, 25:1/64};
+function risk(g, seat, step) {
+  const cell = cellOf(seat, step);
+  if (!cell || SAFE.has(cell) || step < 8 || step > 76) return 0;
+  if (g.pieces[seat].filter(p => cellOf(seat,p) === cell).length > 1) return 0;
+  let total = 0;
+  g.seats.forEach(s => { if (s !== seat) g.pieces[s].forEach(p => {
+    for (const n in ODDS) if (p > 0 && p + +n < HOME && cellOf(s, p + +n) === cell) total += ODDS[n];
+  }); });
+  return Math.min(1, total);
+}
+function chooseMove(g, moves) {
+  const seat = g.turn;
+  const danger = () => g.pieces[seat].reduce((t,p) => t + risk(g,seat,p) * (p + 12), 0);
+  const before = danger();
+  let best = null, top = -Infinity;
+  for (const m of moves) {
+    let v = (m.to - m.from) * .4 + Math.random();
+    m.captures.forEach(c => v += 25 + g.pieces[c.seat][c.i]);
+    if (m.to === HOME) v += 18;
+    if (m.from === 0) v += 14;
+    if (SAFE.has(cellOf(seat, m.to))) v += 6;
+    const saved = JSON.stringify(g.pieces);
+    g.pieces[seat][m.i] = m.to;
+    m.captures.forEach(c => g.pieces[c.seat][c.i] = 0);
+    v += before - danger();
+    g.pieces = JSON.parse(saved);
+    if (v > top) { top = v; best = m; }
+  }
+  return best;
+}
+/* ===== END ENGINE ===== */
+
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let g, bots, phase, moves = [], run = 0, els = {}, layer, marks;
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function drawBoard() {
+  const b = $('board');
+  b.replaceChildren();
+  // Cloth: one cross-shaped piece with a stitched edge
+  const cross = 'M8 0H11V8H19V11H11V19H8V11H0V8H8Z';
+  el('path', {d:cross, fill:'#4a1520', stroke:'#c4972a', 'stroke-width':.5, 'stroke-linejoin':'round'}, b);
+  el('path', {d:cross, fill:'none', stroke:'#4a1520', 'stroke-width':.12, 'stroke-dasharray':'.3 .2'}, b);
+  const lanes = {};
+  for (let s = 0; s < 4; s++) for (let n = 1; n <= 7; n++) lanes[cellOf(s,n)] = SEATS[s].color;
+  for (let r = 0; r < 19; r++) for (let c = 0; c < 19; c++) {
+    const inR = r > 7 && r < 11, inC = c > 7 && c < 11;
+    if (inR === inC) continue;
+    const k = key(r,c), safe = SAFE.has(k);
+    el('rect', {x:c+.05, y:r+.05, width:.9, height:.9, fill: safe ? '#c4972a' : '#ead9b4'}, b);
+    if (lanes[k]) el('rect', {x:c+.05, y:r+.05, width:.9, height:.9, fill:lanes[k], opacity:.5}, b);
+    if (safe) el('path', {d:`M${c+.2} ${r+.2}l.6 .6M${c+.8} ${r+.2}l-.6 .6`, stroke:'#4a1520', 'stroke-width':.1}, b);
+  }
+  // The charkoni (centre)
+  ['8 11,11 11','11 11,11 8','11 8,8 8','8 8,8 11'].forEach((p,s) =>
+    el('polygon', {points:p+',9.5 9.5', fill:SEATS[s].color, opacity:.34, stroke:'#c4972a', 'stroke-width':.06}, b));
+  marks = el('g', {}, b);
+  layer = el('g', {}, b);
+}
+
+function centreSpot(seat, i) {
+  let [r,c] = [[1.12,-.62],[1.12,.62],[1.12,0],[.52,0]][i];
+  for (let s = 0; s < seat; s++) [r,c] = [-c, r];
+  return [9.5 + c, 9.5 + r];
+}
+function buildPieces() {
+  els = {};
+  layer.replaceChildren();
+  g.seats.forEach(s => els[s] = g.pieces[s].map((_,i) => {
+    const e = el('g', {class:'piece'}, layer);
+    el('circle', {class:'ring', r:.47, fill:'#fff', stroke:'#14100a', 'stroke-width':.12, visibility:'hidden'}, e);
+    el('ellipse', {cx:0, cy:.09, rx:.32, ry:.3, fill:'#1b0c08'}, e);
+    el('circle', {r:.3, fill:SEATS[s].color, stroke:'#1b0c08', 'stroke-width':.06}, e);
+    el('circle', {cy:-.05, r:.13, fill:'#fff', opacity:.45}, e);
+    e.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault(); ev.stopPropagation();
+        const m = moves.find(m => m.i === i);
+        if (phase === 'move' && s === g.turn && m) play(m);
+      }
+    });
+    return e;
+  }));
+}
+function place() {
+  const stacks = {};
+  g.seats.forEach(s => g.pieces[s].forEach((p,i) => {
+    const e = els[s][i];
+    if (p === 0 || p === HOME) {
+      const [x,y] = centreSpot(s,i);
+      e.style.transform = `translate(${x}px,${y}px)`;
+      e.setAttribute('opacity', p === HOME ? .3 : 1);
+    } else {
+      const k = cellOf(s,p);
+      (stacks[k] = stacks[k] || []).push(e);
+      e.setAttribute('opacity', 1);
+    }
+  }));
+  for (const k in stacks) {
+    const [r,c] = k.split(',').map(Number), list = stacks[k];
+    const spots = list.length === 1 ? [[0,0]] : list.length === 2 ? [[-.2,-.12],[.2,.12]] : [[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]];
+    list.forEach((e,i) => {
+      const sp = spots[i % 4];
+      e.style.transform = `translate(${c+.5+sp[0]}px,${r+.5+sp[1]}px)` + (list.length > 1 ? ' scale(.85)' : '');
+    });
+  }
+}
+function showChoices(on) {
+  marks.replaceChildren();
+  g.seats.forEach(s => els[s].forEach((e,i) => {
+    const m = on && s === g.turn && moves.find(m => m.i === i);
+    const ring = e.querySelector('.ring');
+    ring.setAttribute('visibility', m ? 'visible' : 'hidden');
+    ring.classList.toggle('halo', !!m);
+    e.classList.toggle('movable', !!m);
+    if (m) {
+      e.setAttribute('tabindex', 0);
+      e.setAttribute('role', 'button');
+      e.setAttribute('aria-label', `${SEATS[s].name} piece ${i+1}: ${describe(m)}`);
+      const cell = ROUTES[s][m.to];
+      if (cell) el('rect', {x:cell[1]+.08, y:cell[0]+.08, width:.84, height:.84, fill:'none', stroke:SEATS[s].color, 'stroke-width':.18}, marks);
+    } else ['tabindex','role','aria-label'].forEach(a => e.removeAttribute(a));
+  }));
+}
+function describe(m) {
+  if (m.captures.length) return `captures ${SEATS[m.captures[0].seat].name}`;
+  if (m.to === HOME) return 'goes home';
+  if (m.from === 0) return 'enters the board';
+  if (SAFE.has(cellOf(g.turn, m.to))) return 'reaches a safe square';
+  return `moves ${m.to - m.from}`;
+}
+
+function drawShells(faces) {
+  $('shells').innerHTML = faces.map(up => `<svg viewBox="0 0 30 42"><ellipse cx="15" cy="21" rx="12" ry="18" fill="${up ? '#f3e6cd' : '#c99a63'}" stroke="#7b5630"/>` +
+    (up ? '<path d="M15 6Q11 21 15 36Q19 21 15 6Z" fill="#3a2114"/><path d="M9 13h4M9 18h3.5M9 23h3.5M9 28h4M17 13h4M17.500 18h3.500M17.500 23h3.500M17 28h4" stroke="#7b5630" stroke-width="1.300"/>'
+        : '<ellipse cx="12" cy="15" rx="4" ry="7" fill="#e8c795"/><path d="M19 28l3-3M14 32l3-2M20 20l2-2" stroke="#7b5630" stroke-width="1.500"/>') + '</svg>').join('');
+}
+function panel() {
+  $('players').innerHTML = g.seats.map(s => {
+    const n = g.pieces[s].filter(p => p === HOME).length;
+    return `<div class="player-row ${s === g.turn ? 'on' : ''}" style="--c:${SEATS[s].color}"><span>${label(s)}</span><span class="pips" role="img" aria-label="${n} of ${g.pieces[s].length} home">` +
+      g.pieces[s].map((_,i) => `<span class="pip ${i < n ? 'in' : ''}"></span>`).join('') + '</span></div>';
+  }).join('');
+  document.documentElement.style.setProperty('--turn', SEATS[g.turn].color);
+}
+const solo = () => bots.size > 0;
+const label = s => SEATS[s].name + (solo() ? (bots.has(s) ? '' : ' (you)') : '');
+const say = t => $('status').textContent = t;
+function log(t) { const li = document.createElement('li'); li.textContent = t; $('log').prepend(li); }
+
+function newGame() {
+  run++;
+  const mode = $('mode').value;
+  const seats = mode === 'cpu1' || mode === 'two' ? [0,2] : [0,1,2,3];
+  g = makeGame(seats, +$('count').value);
+  bots = new Set(mode.startsWith('cpu') ? seats.slice(1) : []);
+  moves = [];
+  if ($('win').open) $('win').close();
+  $('log').replaceChildren();
+  $('shells').classList.remove('tossing');
+  drawShells([1,1,0,1,0,1]);
+  $('throwText').textContent = 'Openings facing up set your move.';
+  buildPieces(); place(); showChoices(false);
+  startTurn(false);
+}
+function startTurn(again) {
+  phase = 'roll';
+  panel();
+  const bot = bots.has(g.turn), name = SEATS[g.turn].name;
+  $('roll').disabled = bot;
+  say(bot ? `${name} ${again ? 'throws again' : 'is throwing'}…`
+          : solo() ? (again ? 'You earned another throw.' : 'Your turn. Throw the shells.')
+                   : (again ? `${name} earned another throw.` : `${name}'s turn. Throw the shells.`));
+  if (bot) { const id = run; wait(700).then(() => { if (id === run) roll(); }); }
+}
+async function roll() {
+  if (phase !== 'roll') return;
+  phase = 'busy';
+  const id = run, seat = g.turn;
+  $('roll').disabled = true;
+  const faces = Array.from({length:6}, () => Math.random() < .5 ? 1 : 0);
+  if (!calm) { $('shells').classList.add('tossing'); await wait(300); if (id !== run) return; }
+  drawShells(faces);
+  await wait(calm ? 100 : 280); if (id !== run) return;
+  $('shells').classList.remove('tossing');
+  const up = faces.reduce((a,b) => a + b, 0), n = scoreShells(up);
+  g.roll = n;
+  $('throwText').textContent = `${up === 0 ? 'No openings' : up + (up === 1 ? ' opening' : ' openings')} up: move ${n}.` + (isGrace(n) ? ' Grace throw!' : '');
+  moves = legalMoves(g, n);
+  if (!moves.length) {
+    say(`${label(seat)} threw ${n}, but no piece can move.`);
+    log(`${SEATS[seat].name} threw ${n}: no move`);
+    await wait(1300); if (id !== run) return;
+    return finish(isGrace(n));
+  }
+  if (bots.has(seat)) {
+    say(`${SEATS[seat].name} threw ${n}.`);
+    await wait(500); if (id !== run) return;
+    return play(chooseMove(g, moves));
+  }
+  // Identical moves (such as pieces waiting in the centre) aren't a real choice
+  if (new Set(moves.map(m => m.from)).size === 1) {
+    say(`You threw ${n}.`.replace('You', solo() ? 'You' : SEATS[seat].name));
+    await wait(450); if (id !== run) return;
+    return play(moves[0]);
+  }
+  phase = 'move';
+  say(`${solo() ? 'You' : SEATS[seat].name} threw ${n}. Choose a ringed piece to move.`);
+  showChoices(true);
+}
+async function play(m) {
+  const id = run, seat = g.turn, n = g.roll, what = describe(m);
+  phase = 'busy';
+  showChoices(false);
+  layer.appendChild(els[seat][m.i]);
+  for (let s = m.from + 1; s <= m.to && !calm; s++) {
+    g.pieces[seat][m.i] = s;
+    place();
+    await wait(m.to - m.from > 10 ? 70 : 130); if (id !== run) return;
+  }
+  applyMove(g, m);
+  place(); panel();
+  log(`${SEATS[seat].name} threw ${n}: ${what}`);
+  if (g.winner !== null) return showWin();
+  if (m.captures.length) say(`${label(seat)} ${what}! Back to the centre.`);
+  await wait(m.captures.length ? 1000 : 300); if (id !== run) return;
+  finish(isGrace(n) || m.captures.length > 0);
+}
+function finish(again) {
+  moves = [];
+  if (!again) g.turn = nextSeat(g);
+  startTurn(again);
+}
+function showWin() {
+  phase = 'over';
+  const you = solo() && !bots.has(g.winner), name = SEATS[g.winner].name;
+  $('winTitle').textContent = you ? 'You win!' : `${name} wins!`;
+  $('winText').textContent = `${you ? 'All your' : 'All of ' + name + "'s"} pieces are home in the charkoni.`;
+  say($('winTitle').textContent);
+  $('win').showModal();
+}
+
+// Tapping near a ringed piece is enough, which helps on phones
+$('board').addEventListener('click', ev => {
+  if (phase !== 'move') return;
+  const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform($('board').getScreenCTM().inverse());
+  let best = null, near = 1.3;
+  moves.forEach(m => {
+    const [, x, y] = els[g.turn][m.i].style.transform.match(/translate\((.+?)px, ?(.+?)px\)/).map(Number);
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < near) { near = d; best = m; }
+  });
+  if (best) play(best);
+});
+$('roll').onclick = roll;
+$('newBtn').onclick = $('again').onclick = newGame;
+$('mode').onchange = $('count').onchange = newGame;
+$('rulesBtn').onclick = () => $('rules').showModal();
+$('rulesClose').onclick = () => $('rules').close();
+
+drawBoard();
+newGame();
+</script>
+</body>
+</html>
